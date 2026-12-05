@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hospital Queue Management System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF2F6; --surface:#FFFFFF; --ink:#1C2B39; --muted:#64748B;
+  --critical:#D64550; --urgent:#E2A33B; --normal:#2F9E7A; --accent:#3C5A99;
+  --border:#DCE3EA; --crit-bg:#FBE6E8; --urg-bg:#FBF0DD; --norm-bg:#E3F3EC;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  box-sizing:border-box;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111826; --surface:#1B2434; --ink:#E7ECF2; --muted:#93A1B3;
+    --border:#2C3647; --crit-bg:#3A1E22; --urg-bg:#3A2F17; --norm-bg:#15322A;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111826; --surface:#1B2434; --ink:#E7ECF2; --muted:#93A1B3;
+  --border:#2C3647; --crit-bg:#3A1E22; --urg-bg:#3A2F17; --norm-bg:#15322A;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif}
+h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 20px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+header h1{font-size:22px}
+.pills{display:flex;gap:10px;flex-wrap:wrap}
+.pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:13px;color:var(--muted)}
+.pill b{color:var(--ink);font-size:15px;display:block;font-family:'Space Grotesk'}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:18px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h2{font-size:15px;letter-spacing:.2px;margin-bottom:4px}
+.card p.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.empty{color:var(--muted);font-size:13px;padding:14px 0;text-align:center;border:1px dashed var(--border);border-radius:8px}
+
+.heap-strip{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 14px}
+.node{min-width:92px;border-radius:8px;padding:8px 10px;font-size:12px;border:1px solid var(--border);flex-shrink:0}
+.node .idx{font-size:10px;color:var(--muted);font-family:'Space Grotesk'}
+.node .nm{font-weight:600;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .sv{font-size:11px;font-weight:600}
+.sev-1{background:var(--crit-bg)} .sev-1 .sv{color:var(--critical)}
+.sev-2{background:var(--urg-bg)} .sev-2 .sv{color:var(--urgent)}
+.sev-3{background:var(--norm-bg)} .sev-3 .sv{color:var(--normal)}
+
+.levels{display:flex;flex-direction:column;gap:8px;margin-top:4px;font-size:12px;color:var(--muted)}
+.levels div span{color:var(--ink);font-weight:500}
+
+.belt{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:6px 2px}
+.ticket{background:var(--norm-bg);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;flex-shrink:0;min-width:84px}
+.ticket .nm{font-weight:600;white-space:nowrap}
+.arrow{color:var(--muted);flex-shrink:0}
+
+form label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:14px}
+.sev-choice{display:flex;gap:6px;margin-top:4px}
+.sev-btn{flex:1;padding:8px 4px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.sev-btn.active[data-s="1"]{background:var(--critical);color:#fff;border-color:var(--critical)}
+.sev-btn.active[data-s="2"]{background:var(--urgent);color:#fff;border-color:var(--urgent)}
+.sev-btn.active[data-s="3"]{background:var(--normal);color:#fff;border-color:var(--normal)}
+button.primary{width:100%;margin-top:14px;padding:11px;border:none;border-radius:8px;background:var(--accent);color:#fff;font-family:'Space Grotesk';font-weight:600;font-size:14px;cursor:pointer}
+button.serve{width:100%;padding:13px;border:none;border-radius:8px;background:var(--critical);color:#fff;font-family:'Space Grotesk';font-weight:700;font-size:15px;cursor:pointer;margin-bottom:16px}
+button.primary:active,button.serve:active{opacity:.85}
+
+.log{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;height:150px;overflow-y:auto;font-family:'Courier New',monospace;font-size:11.5px;color:var(--muted)}
+.log div{margin-bottom:4px}
+.log .now{color:var(--normal);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏥 Hospital Queue Management</h1>
+    <div class="pills">
+      <div class="pill">Served<b id="statServed">0</b></div>
+      <div class="pill">Avg wait (s)<b id="statWait">–</b></div>
+      <div class="pill">Waiting<b id="statWaiting">0</b></div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="card">
+        <h2>Priority Queue — min-heap (array-backed)</h2>
+        <p class="sub">Mirrors <code>std::priority_queue&lt;Patient, vector&lt;Patient&gt;, CompareSeverity&gt;</code>. Index 0 is always the most urgent patient.</p>
+        <div id="heapStrip" class="heap-strip"></div>
+        <div id="heapLevels" class="levels"></div>
+      </div>
+      <div class="card">
+        <h2>Normal Queue — FIFO</h2>
+        <p class="sub">Mirrors <code>std::queue&lt;Patient&gt;</code>. Served strictly in arrival order, front to back.</p>
+        <div id="belt" class="belt"></div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="card">
+        <button class="serve" id="serveBtn">Serve next patient ▶</button>
+        <h2>Add patient</h2>
+        <form id="form">
+          <label>Name</label>
+          <input type="text" id="name" required placeholder="e.g. Mary Fernandez">
+          <label>Age</label>
+          <input type="number" id="age" required min="0" max="120" placeholder="e.g. 60">
+          <label>Severity</label>
+          <div class="sev-choice">
+            <button type="button" class="sev-btn active" data-s="1">Critical</button>
+            <button type="button" class="sev-btn" data-s="2">Urgent</button>
+            <button type="button" class="sev-btn" data-s="3">Normal</button>
+          </div>
+          <button type="submit" class="primary">Add patient</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Activity log</h2>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let heap = [];           // array-backed min-heap: lower severity number = higher priority
+let normalQueue = [];    // FIFO
+let served = [];
+let nextId = 1;
+let selectedSev = 1;
+
+function cmp(a,b){ return a.severity!==b.severity ? a.severity-b.severity : a.arrival-b.arrival; }
+function heapPush(p){
+  heap.push(p); let i=heap.length-1;
+  while(i>0){ const par=(i-1)>>1; if(cmp(heap[i],heap[par])<0){ [heap[i],heap[par]]=[heap[par],heap[i]]; i=par; } else break; }
+}
+function heapPop(){
+  const top=heap[0]; const last=heap.pop();
+  if(heap.length){ heap[0]=last; let i=0;
+    while(true){ let l=2*i+1,r=2*i+2,s=i;
+      if(l<heap.length && cmp(heap[l],heap[s])<0) s=l;
+      if(r<heap.length && cmp(heap[r],heap[s])<0) s=r;
+      if(s===i) break; [heap[i],heap[s]]=[heap[s],heap[i]]; i=s; }
+  }
+  return top;
+}
+function sevLabel(s){ return s===1?'CRITICAL':s===2?'URGENT':'NORMAL'; }
+function log(text, isNow){
+  const d=document.getElementById('log');
+  const row=document.createElement('div');
+  if(isNow) row.className='now';
+  row.textContent=text;
+  d.prepend(row);
+}
+
+function addPatient(name, age, sev){
+  const p={id:nextId++, name, age, severity:sev, arrival:Date.now()};
+  if(sev===3) normalQueue.push(p); else heapPush(p);
+  log(`[ADDED] Patient #${p.id} (${p.name}) -> ${sevLabel(sev)} queue.`);
+  render();
+}
+
+function serveNext(){
+  let p=null;
+  if(heap.length) p=heapPop();
+  else if(normalQueue.length) p=normalQueue.shift();
+  if(!p){ log('No patients waiting. Queue is empty.'); return; }
+  served.push({...p, waitSec:(Date.now()-p.arrival)/1000});
+  log(`>> NOW SERVING: Patient #${p.id} - ${p.name} (Age ${p.age}, ${sevLabel(p.severity)})`, true);
+  render();
+}
+
+function render(){
+  // heap strip (array order = exact internal order)
+  const strip=document.getElementById('heapStrip');
+  strip.innerHTML='';
+  if(!heap.length){ strip.innerHTML='<div class="empty" style="min-width:100%">No critical/urgent patients waiting</div>'; }
+  heap.forEach((p,i)=>{
+    const n=document.createElement('div'); n.className=`node sev-${p.severity}`;
+    n.innerHTML=`<div class="idx">idx ${i}${i===0?' · root':''}</div><div class="nm">${p.name}</div><div class="sv">${sevLabel(p.severity)} #${p.id}</div>`;
+    strip.appendChild(n);
+  });
+  // level grouping (textual tree view)
+  const lv=document.getElementById('heapLevels'); lv.innerHTML='';
+  if(heap.length){
+    let i=0, level=0;
+    while(i<heap.length){
+      const count=Math.pow(2,level);
+      const slice=heap.slice(i,i+count).map(p=>`${p.name} (${sevLabel(p.severity)})`).join(', ');
+      const row=document.createElement('div');
+      row.innerHTML=`Level ${level}: <span>${slice}</span>`;
+      lv.appendChild(row);
+      i+=count; level++;
+    }
+  }
+  // FIFO belt
+  const belt=document.getElementById('belt'); belt.innerHTML='';
+  if(!normalQueue.length){ belt.innerHTML='<div class="empty" style="min-width:100%">No normal patients waiting</div>'; }
+  normalQueue.forEach((p,i)=>{
+    if(i>0){ const a=document.createElement('div'); a.className='arrow'; a.textContent='→'; belt.appendChild(a); }
+    const t=document.createElement('div'); t.className='ticket';
+    t.innerHTML=`<div class="idx" style="font-size:10px;color:var(--muted)">${i===0?'front':'#'+(i+1)}</div><div class="nm">${p.name}</div>`;
+    belt.appendChild(t);
+  });
+  // stats
+  document.getElementById('statServed').textContent=served.length;
+  document.getElementById('statWaiting').textContent=heap.length+normalQueue.length;
+  document.getElementById('statWait').textContent= served.length ? (served.reduce((s,p)=>s+p.waitSec,0)/served.length).toFixed(1) : '–';
+}
+
+document.querySelectorAll('.sev-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.sev-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); selectedSev=parseInt(b.dataset.s);
+  });
+});
+document.getElementById('form').addEventListener('submit', e=>{
+  e.preventDefault();
+  const name=document.getElementById('name').value.trim();
+  const age=document.getElementById('age').value;
+  if(!name||!age) return;
+  addPatient(name, parseInt(age), selectedSev);
+  e.target.reset();
+  document.querySelectorAll('.sev-btn').forEach(x=>x.classList.remove('active'));
+  document.querySelector('.sev-btn[data-s="1"]').classList.add('active'); selectedSev=1;
+});
+document.getElementById('serveBtn').addEventListener('click', serveNext);
+
+// seed with a couple of patients so the demo isn't empty on load
+addPatient('John Doe', 45, 3);
+addPatient('Mary Fernandez', 60, 1);
+addPatient('Sam Patel', 30, 2);
+log('System ready. Add patients or click "Serve next patient" to see triage in action.');
+</script>
+</body>
+</html>

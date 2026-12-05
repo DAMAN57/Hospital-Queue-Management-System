@@ -1,0 +1,11 @@
+# Compiled binaries
+hospital_queue
+hospital_queue.exe
+*.o
+*.out
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
